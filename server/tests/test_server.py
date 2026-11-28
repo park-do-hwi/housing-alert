@@ -617,3 +617,14 @@ def test_push_plan_quiet_hours_and_cap():
     assert tp.plan(items, ids, [], "2026-11-14", quiet=True)[0] == []  # 새벽엔 안 보낸다
     assert tp.is_quiet(datetime(2026, 11, 13, 18, 0, tzinfo=timezone.utc))  # KST 03:00
     assert not tp.is_quiet(datetime(2026, 11, 13, 1, 0, tzinfo=timezone.utc))  # KST 10:00
+
+
+def test_rental_notice_gets_no_search_photo():
+    from app.export import _fill_photo
+    kakao = "https://search1.kakaocdn.net/x.jpg"
+    items = {"r": {"id": "r", "source": "LH", "title": "청주시지역(청주율량9) 국민임대주택 예비입주자", "geo": {"lat": 1}, "photo": kakao},
+             "s": {"id": "s", "source": "LH", "title": "시흥거모 S-1블록 공공분양주택", "geo": {"lat": 1}},
+             "a": {"id": "a", "source": "APPLYHOME", "title": "신분평 에피트"}}
+    _fill_photo(items, lambda hp: None, date(2026, 11, 29), search_photo=lambda it: (kakao, None))
+    assert "photo" not in items["r"]
+    assert items["s"]["photo"] == items["a"]["photo"] == kakao

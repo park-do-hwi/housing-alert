@@ -292,6 +292,13 @@ def _photo_block() -> set[str]:
     return {ln.strip() for ln in f.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")}
 
 
+def _can_search_photo(it: dict) -> bool:
+    """단지명 검색 사진을 붙여도 되는 공고: 청약홈, 그 밖에는 새 단지를 파는 분양 공고만.
+    LH·SH·GH 임대 공고는 지은 지 오래된 단지·시·군 단위 모집이라 인물·행사·지도·다른 단지 사진이 걸린다."""
+    title = it.get("title", "")
+    return it.get("source") == "APPLYHOME" or ("분양" in title and "임대" not in title)
+
+
 def _fill_photo(merged: dict, find_photo, today: date, search_photo=None, validate=None) -> None:
     """분양 홈페이지 주소가 있고 아직 이미지가 없는 공고만, 한 번에 PHOTO_PER_RUN 건까지 조회한다.
     못 찾은 것은 pchk(확인한 날)를 남기고 PHOTO_RETRY_DAYS 일 뒤에 다시 본다(사진은 나중에 올라오기도 한다)."""
@@ -300,6 +307,10 @@ def _fill_photo(merged: dict, find_photo, today: date, search_photo=None, valida
     for bid in blocked:
         it = merged.get(bid)
         if it:
+            for k in ("photo", "photo_hi", "pchk", "pv"):
+                it.pop(k, None)
+    for it in merged.values():  # 예전에 임대 공고에 붙인 검색 사진은 지운다(기본 "예시" 그림이 보인다)
+        if "kakaocdn.net" in (it.get("photo") or "") and not _can_search_photo(it):
             for k in ("photo", "photo_hi", "pchk", "pv"):
                 it.pop(k, None)
     if validate:  # 예전에 저장한 검색 결과 중 지도 같은 그림은 빼고 다시 찾게 한다(검사한 것은 pv=1)
@@ -330,7 +341,7 @@ def _fill_photo(merged: dict, find_photo, today: date, search_photo=None, valida
         if it.get("id") in blocked:
             continue
         hp = (it.get("info") or {}).get("homepage")
-        use_search = search_photo is not None and (it.get("source") == "APPLYHOME" or bool(it.get("geo")))
+        use_search = search_photo is not None and _can_search_photo(it)
         if it.get("photo") and not (use_search and "kakaocdn.net" in it["photo"] and not it.get("photo_hi")):
             continue  # (예전에 썸네일만 저장한 검색 결과는 원본 주소를 얻으려고 다시 찾는다)
         if not hp and not use_search:
