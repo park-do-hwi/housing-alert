@@ -13,17 +13,38 @@ SIDO_PREFIX = {
 }
 
 
+CATEGORIES = ("분양", "무순위", "장기전세", "임대")
+
+
+def _leftover_category(text: str) -> str:
+    """유형 단어 없이 '잔여세대'만 있는 공고: 파는 것이면 분양, 아니면 입주자 모집(임대)."""
+    return "분양" if "매각" in text else "임대"
+
+
+def drop_false_rush(source: str, title: str, tags: list[str]) -> list[str]:
+    """이전 분류로 저장된 SH·LH·GH 공고에서 근거 없는 무순위 태그를 뗀다(청약홈은 유형에 근거가 있다)."""
+    if source == "APPLYHOME" or "무순위" not in tags or "무순위" in title:
+        return tags
+    kept = [t for t in tags if t != "무순위"]
+    if not set(kept) & set(CATEGORIES):
+        kept.insert(0, _leftover_category(title))
+    return kept
+
+
 def tags_for(title: str, type_text: str = "") -> list[str]:
     text = f"{title} {type_text}"
     tags: list[str] = []
     if "장기전세" in text:
         tags.append("장기전세")
-    if "무순위" in text or "잔여세대" in text:
+    # '잔여세대'만으로는 무순위가 아니다(SH 임대 빈집 모집, LH 선착순 매각 등).
+    if "무순위" in text:
         tags.append("무순위")
     if "분양" in text:
         tags.append("분양")
     if re.search(r"임대|행복주택|전세", text) and "장기전세" not in tags:
         tags.append("임대")
+    if "잔여세대" in text and not set(tags) & set(CATEGORIES):
+        tags.append(_leftover_category(text))
     # '예비입주자 모집공고'는 지금 신청받는 모집이라 결과성이 아니다(당첨자 발표·입주안내문 등만 결과성).
     result_words = [w for w in RESULT_WORDS if not (w == "예비입주자" and "모집" in title)]
     if any(w in text for w in result_words):
@@ -62,4 +83,4 @@ def pushable(tags: list[str]) -> bool:
     """신규 공고 푸시 대상 여부: 결과성 공고는 제외, 핵심 카테고리만."""
     if "결과" in tags:
         return False
-    return bool(set(tags) & {"분양", "무순위", "장기전세", "임대"})
+    return bool(set(tags) & set(CATEGORIES))

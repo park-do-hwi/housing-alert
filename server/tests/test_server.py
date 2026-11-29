@@ -628,3 +628,13 @@ def test_rental_notice_gets_no_search_photo():
     _fill_photo(items, lambda hp: None, date(2026, 11, 29), search_photo=lambda it: (kakao, None))
     assert "photo" not in items["r"]
     assert items["s"]["photo"] == items["a"]["photo"] == kakao
+
+
+def test_leftover_units_are_not_rush():
+    from app.classify import drop_false_rush
+    sh = "금천구 홀몸어르신주택 잔여세대 입주자 모집 공고"
+    assert tags_for(sh) == ["임대"]
+    assert tags_for("중동 아파트 잔여세대 일반매각 공고(선착순)", "분양주택") == ["분양"]
+    assert "무순위" in tags_for("파주운정 공공임대 예비입주자모집(무순위)")
+    assert drop_false_rush("SH", sh, ["무순위"]) == ["임대"]
+    assert drop_false_rush("APPLYHOME", "단지", ["무순위"]) == ["무순위"]

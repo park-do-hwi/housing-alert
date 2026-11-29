@@ -18,7 +18,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from .classify import is_relevant, sido_for, tags_for
+from .classify import drop_false_rush, is_relevant, sido_for, tags_for
 from .collectors import COLLECTORS
 from .collectors.base import RawNotice
 from .ingest import _detail
@@ -146,6 +146,8 @@ def build(previous: list[dict], collectors: dict, fetch_types, today: date | Non
             continue
         if old["source"] in failed or _keep(old, today):
             merged[iid] = old
+    for it in merged.values():
+        it["tags"] = drop_false_rush(it["source"], it["title"], it.get("tags", []))
 
     # 주택형(청약홈만): 아직 없는 것만, 한 번에 최대 TYPES_PER_RUN 건
     budget = TYPES_PER_RUN
