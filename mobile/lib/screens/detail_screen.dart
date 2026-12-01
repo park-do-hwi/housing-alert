@@ -7,6 +7,7 @@ import '../core/format.dart';
 import '../core/grouping.dart';
 import '../core/models.dart';
 import '../core/providers.dart';
+import '../core/reminders.dart';
 import '../core/theme.dart';
 import '../widgets/ad_banner.dart';
 import '../widgets/common.dart';
@@ -29,6 +30,31 @@ class DetailScreen extends ConsumerWidget {
   void _jump(GlobalKey key) {
     final c = key.currentContext;
     if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+  }
+
+  /// 저장한 직후: 마감 알림이 언제 오는지(또는 왜 안 오는지) 알려 준다.
+  Future<void> _announceReminder(BuildContext context, WidgetRef ref) async {
+    final service = ref.read(reminderServiceProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final days = ref.read(subscriptionProvider).remindDays;
+    final allowed = await service.allowed();
+    final msg = savedMessage(notice, days, allowed, DateTime.now());
+    if (msg == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(msg),
+        persist: false,
+        action: !allowed && msg.contains('알림을 켜')
+            ? SnackBarAction(
+                label: '알림 켜기',
+                onPressed: () async {
+                  await service.turnOn();
+                  container.invalidate(notificationAllowedProvider);
+                })
+            : null,
+      ));
   }
 
   @override
@@ -58,6 +84,7 @@ class DetailScreen extends ConsumerWidget {
           onPressed: () async {
             try {
               await ref.read(userDataProvider.notifier).toggleFavorite(notice.id);
+              if (!saved && context.mounted) await _announceReminder(context, ref);
             } catch (e) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('저장 실패: $e')));

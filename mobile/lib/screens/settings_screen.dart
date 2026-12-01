@@ -157,7 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Text('관심 조건', style: t.titleMedium),
           const SizedBox(height: 4),
           Text(
-            '정하지 않으면 모든 공고가 보여요. 고르면 목록과 알림이 그 조건에 맞춰져요.',
+            "지역·유형은 목록의 '내 조건'과 새 공고 알림에 적용돼요. 정하지 않으면 모든 공고가 대상이에요.",
             style: t.bodySmall,
           ),
           const SizedBox(height: 8),

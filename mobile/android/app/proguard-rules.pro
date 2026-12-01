@@ -7,3 +7,9 @@
 -keep class androidx.work.impl.** { *; }
 -keep class androidx.work.** { *; }
 -dontwarn androidx.work.**
+
+# 예약 알림은 Gson 으로 저장했다가 다시 읽는다: R8 이 지우거나 이름을 바꾸면 알림이 조용히 안 뜬다
+-keepattributes Signature,*Annotation*
+-keep class com.dexterous.** { *; }
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken

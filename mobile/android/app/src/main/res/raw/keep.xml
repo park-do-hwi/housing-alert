@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 코드에서 이름으로만 부르는 알림 아이콘이 리소스 축소에 지워지지 않게 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_deadline" />

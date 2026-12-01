@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'config.dart';
 import 'file_io.dart';
 import 'models.dart';
+import 'reminders.dart';
 import 'repository.dart';
 import 'user_store.dart';
 
@@ -33,6 +34,13 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
 
 final fileIoProvider =Provider<FileIo>((_) => PickerFileIo());
+
+/// 마감 임박 알림. main()에서 실제 구현으로 바꾼다.
+final reminderServiceProvider = Provider<ReminderService>((_) => NoopReminderService());
+
+/// 기기에서 알림이 켜져 있는지. 앱으로 돌아올 때 다시 확인한다.
+final notificationAllowedProvider =
+    FutureProvider<bool>((ref) => ref.read(reminderServiceProvider).allowed());
 
 final repositoryProvider = Provider<NoticeRepository>(
     (ref) => NoticeRepository(AppConfig.dataBase, ref.read(prefsProvider)));

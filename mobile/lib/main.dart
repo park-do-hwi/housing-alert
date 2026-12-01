@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/models.dart';
 import 'core/providers.dart';
+import 'core/reminders.dart';
 import 'core/theme.dart';
 import 'core/user_store.dart';
 import 'screens/calendar_screen.dart';
@@ -33,6 +34,7 @@ Future<void> main() async {
       overrides: [
         prefsProvider.overrideWithValue(prefs),
         userStoreProvider.overrideWithValue(userStore),
+        reminderServiceProvider.overrideWithValue(LocalReminderService(prefs)),
       ],
       child: const HousingApp(),
     ),
@@ -94,6 +96,36 @@ class _HousingAppState extends ConsumerState<HousingApp> {
   void initState() {
     super.initState();
     _push.init().then((_) => _push.sync(ref.read(subscriptionProvider)));
+    ref.read(reminderServiceProvider).init(_openFromPush);
+    // 기기 설정에서 알림을 켜고 돌아온 경우 등: 상태를 다시 확인하고 맞춘다.
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _remind());
+  }
+
+  late final AppLifecycleListener _lifecycle;
+
+  void _onResume() {
+    ref.invalidate(notificationAllowedProvider);
+    _push.sync(ref.read(subscriptionProvider));
+    _remind();
+  }
+
+  /// 저장한 공고·설정·목록에 맞게 마감 알림 예약을 맞춘다. 목록을 아직 못 읽었으면 그대로 둔다.
+  void _remind() {
+    if (!mounted) return;
+    final data = ref.read(noticeDataProvider).value;
+    if (data == null) return;
+    ref.read(reminderServiceProvider).sync(
+          ref.read(favoritesProvider).toSet(),
+          ref.read(subscriptionProvider).remindDays,
+          data.items,
+        );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   /// 첫 실행에서 알림 권한을 묻기 전에 무엇을 위한 알림인지 먼저 설명한다. 거절해도 앱은 그대로 쓸 수 있다.
@@ -109,7 +141,7 @@ class _HousingAppState extends ConsumerState<HousingApp> {
       builder: (c) => AlertDialog(
         title: const Text('새 공고 알림을 받을까요?'),
         content: const Text(
-          '관심 지역·유형의 새 분양 공고와 접수 일정을 알림으로 알려드려요. '
+          '관심 지역·유형의 새 분양 공고와, 저장한 공고의 접수 마감 임박을 알려드려요. '
           '알림을 받지 않아도 공고 목록·검색·지도는 그대로 쓸 수 있고, 설정에서 언제든 바꿀 수 있어요.',
         ),
         actions: [
@@ -126,6 +158,7 @@ class _HousingAppState extends ConsumerState<HousingApp> {
     );
     if (ok == true) {
       await _push.requestPermission();
+      ref.invalidate(notificationAllowedProvider);
     } else {
       await _push.markAsked();
     }
@@ -158,7 +191,12 @@ class _HousingAppState extends ConsumerState<HousingApp> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(subscriptionProvider, (_, next) => _push.sync(next));
+    ref.listen(subscriptionProvider, (_, next) {
+      _push.sync(next);
+      _remind();
+    });
+    ref.listen(favoritesProvider, (_, _) => _remind());
+    ref.listen(noticeDataProvider, (_, _) => _remind());
     return MaterialApp.router(
       title: '분양레이더',
       routerConfig: router,
